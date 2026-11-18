@@ -2,8 +2,10 @@
 import NavigationDrawer from "../components/Navigation/NavigationDrawer.astro";
 import WorksIndexDrawer from "../components/Navigation/WorksIndexDrawer.astro";
 import DrawerTrigger from "../components/Navigation/DrawerButton.astro";
+import SearchTrigger from "../components/Navigation/SearchTrigger.astro";
 import { ViewTransitions } from "astro:transitions";
 import ScrollReveal from "../components/common/ScrollReveal.astro";
+import OpeningAnimation from "../components/common/OpeningAnimation.astro";
 import "../styles/global.css";
 
 interface Props {
@@ -24,6 +26,13 @@ const {
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width" />
+		<script is:inline>
+			// JS有効化フラグの付与と訪問済みの早期判定処理
+			document.documentElement.classList.add('js-enabled');
+			if (sessionStorage.getItem('visited')) {
+				document.documentElement.classList.add('opening-visited');
+			}
+		</script>
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
@@ -39,6 +48,7 @@ const {
 		<ViewTransitions />
 	</head>
 	<body class="bg-[var(--bg-color)] text-[var(--text-main)] overflow-x-hidden selection:bg-[#8EA5A5]/30">
+		<OpeningAnimation />
 		<ScrollReveal />
 
 		<NavigationDrawer id="drawer-left" transition:persist />
@@ -53,6 +63,8 @@ const {
 			targetId="drawer-right"
 			transition:persist
 		/>
+
+		<SearchTrigger transition:persist />
 
 		<main
 			class="relative z-10 min-h-screen w-full flex flex-col items-center"

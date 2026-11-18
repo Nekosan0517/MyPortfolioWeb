@@ -1,0 +1,252 @@
+---
+/**
+ * OpeningAnimation コンポーネント
+ * サイト初回アクセス時に、左右から線が入り、太くなったのち、上下に開いてコンテンツを表示する演出を担当
+ */
+---
+
+<div id="opening-animation" class="opening-animation" aria-hidden="true">
+  <div class="opening-panel panel-top">
+    <!-- 上パネルの下端に配置する左半分の線 -->
+    <div class="opening-line line-top-left"></div>
+    <!-- 上パネルの下端に配置する右半分の線 -->
+    <div class="opening-line line-top-right"></div>
+  </div>
+  <div class="opening-panel panel-bottom">
+    <!-- 下パネルの上端に配置する左半分の線 -->
+    <div class="opening-line line-bottom-left"></div>
+    <!-- 下パネルの上端に配置する右半分の線 -->
+    <div class="opening-line line-bottom-right"></div>
+  </div>
+</div>
+
+<style>
+  /* アニメーション全体を覆うオーバーレイ */
+  .opening-animation {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    overflow: hidden;
+    pointer-events: auto;
+    display: block; /* デフォルト表示 */
+  }
+
+  /* JS無効時、または訪問済みセッションの場合は非表示 */
+  :global(html:not(.js-enabled)) .opening-animation,
+  :global(html.opening-visited) .opening-animation {
+    display: none !important;
+  }
+
+  /* 上下のカーテンパネルの共通スタイル */
+  .opening-panel {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50vh;
+    background-color: var(--bg-color);
+    transform: translateY(0);
+    will-change: transform;
+  }
+
+  .panel-top {
+    top: 0;
+  }
+
+  .panel-bottom {
+    bottom: 0;
+  }
+
+  /* 線の共通スタイル */
+  .opening-line {
+    position: absolute;
+    width: 50%;
+    height: 1px;
+    background-color: var(--text-main);
+    transform: scaleX(0) scaleY(1);
+    will-change: transform;
+  }
+
+  /* 上パネル用：下端に配置 */
+  .line-top-left {
+    bottom: 0;
+    left: 0;
+    transform-origin: left bottom;
+  }
+
+  .line-top-right {
+    bottom: 0;
+    right: 0;
+    transform-origin: right bottom;
+  }
+
+  /* 下パネル用：上端に配置 */
+  .line-bottom-left {
+    top: 0;
+    left: 0;
+    transform-origin: left top;
+  }
+
+  .line-bottom-right {
+    top: 0;
+    right: 0;
+    transform-origin: right top;
+  }
+
+  /* アニメーション実行中（is-active）のスタイル定義 */
+  .opening-animation.is-active .panel-top {
+    animation: animate-panel-top 2.2s cubic-bezier(0.85, 0, 0.15, 1) forwards;
+  }
+
+  .opening-animation.is-active .panel-bottom {
+    animation: animate-panel-bottom 2.2s cubic-bezier(0.85, 0, 0.15, 1) forwards;
+  }
+
+  .opening-animation.is-active .line-top-left {
+    animation: animate-line-top-left 2.2s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  }
+
+  .opening-animation.is-active .line-top-right {
+    animation: animate-line-top-right 2.2s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  }
+
+  .opening-animation.is-active .line-bottom-left {
+    animation: animate-line-bottom-left 2.2s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  }
+
+  .opening-animation.is-active .line-bottom-right {
+    animation: animate-line-bottom-right 2.2s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  }
+
+  /* アニメーション完了（is-completed）時のスタイル定義 */
+  .opening-animation.is-completed {
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+  }
+
+  /* キーフレーム定義：上パネル（上へ退場） */
+  @keyframes animate-panel-top {
+    0%, 54.5% { /* 0s から 1.2s までその場に維持 */
+      transform: translateY(0);
+    }
+    100% { /* 1.2s から 2.2s で上にスライド */
+      transform: translateY(-100%);
+    }
+  }
+
+  /* キーフレーム定義：下パネル（下へ退場） */
+  @keyframes animate-panel-bottom {
+    0%, 54.5% { /* 0s から 1.2s までその場に維持 */
+      transform: translateY(0);
+    }
+    100% { /* 1.2s から 2.2s で下にスライド */
+      transform: translateY(100%);
+    }
+  }
+
+  /* キーフレーム定義：上パネル・左ライン（描画 -> 縦方向拡大） */
+  @keyframes animate-line-top-left {
+    0% {
+      transform: scaleX(0) scaleY(1);
+    }
+    36.3% { /* 0.8s で左右から合流 */
+      transform: scaleX(1) scaleY(1);
+    }
+    54.5% { /* 1.2s で縦に6倍（6px相当）に太くなる */
+      transform: scaleX(1) scaleY(6);
+    }
+    100% { /* 退場完了まで太さを維持 */
+      transform: scaleX(1) scaleY(6);
+    }
+  }
+
+  /* キーフレーム定義：上パネル・右ライン */
+  @keyframes animate-line-top-right {
+    0% {
+      transform: scaleX(0) scaleY(1);
+    }
+    36.3% {
+      transform: scaleX(1) scaleY(1);
+    }
+    54.5% {
+      transform: scaleX(1) scaleY(6);
+    }
+    100% {
+      transform: scaleX(1) scaleY(6);
+    }
+  }
+
+  /* キーフレーム定義：下パネル・左ライン */
+  @keyframes animate-line-bottom-left {
+    0% {
+      transform: scaleX(0) scaleY(1);
+    }
+    36.3% {
+      transform: scaleX(1) scaleY(1);
+    }
+    54.5% {
+      transform: scaleX(1) scaleY(6);
+    }
+    100% {
+      transform: scaleX(1) scaleY(6);
+    }
+  }
+
+  /* キーフレーム定義：下パネル・右ライン */
+  @keyframes animate-line-bottom-right {
+    0% {
+      transform: scaleX(0) scaleY(1);
+    }
+    36.3% {
+      transform: scaleX(1) scaleY(1);
+    }
+    54.5% {
+      transform: scaleX(1) scaleY(6);
+    }
+    100% {
+      transform: scaleX(1) scaleY(6);
+    }
+  }
+</style>
+
+<script>
+  /**
+   * オープニングアニメーションを初期化し実行する関数
+   */
+  function initOpeningAnimation(): void {
+    const overlay = document.getElementById('opening-animation');
+    if (!overlay) return;
+
+    // セッションストレージで訪問済みか判定
+    const isVisited = sessionStorage.getItem('visited');
+
+    if (!isVisited) {
+      // 未訪問の場合、要素を表示してアニメーションを開始
+      overlay.style.display = 'block';
+      document.body.style.overflow = 'hidden';
+
+      // アニメーション用のクラスを付与
+      requestAnimationFrame(() => {
+        overlay.classList.add('is-active');
+      });
+
+      // アニメーション完了時のクリーンアップ処理（総所要時間2.2秒）
+      setTimeout(() => {
+        overlay.classList.add('is-completed');
+        document.body.style.overflow = '';
+        sessionStorage.setItem('visited', 'true');
+
+        // フェードアウト完了後に要素を完全に非表示化
+        setTimeout(() => {
+          overlay.style.display = 'none';
+        }, 500);
+      }, 2200);
+    } else {
+      // 訪問済みの場合は即座に非表示
+      overlay.style.display = 'none';
+    }
+  }
+
+  // Astroのページロード完了時にアニメーション処理を実行
+  document.addEventListener('astro:page-load', initOpeningAnimation);
+</script>

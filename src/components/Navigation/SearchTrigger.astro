@@ -1,0 +1,110 @@
+---
+// 検索窓のトリガーコンポーネント
+---
+
+<div class="fixed top-6 right-6 z-[60] flex items-center justify-end" id="search-container">
+  <div class="relative flex items-center bg-[var(--drawer-bg)] hover:bg-[var(--bg-color)] border border-[var(--button-border)] hover:border-[#D88C51] rounded-full px-4 py-2 shadow-sm transition-all duration-500 group overflow-hidden max-w-[40px] md:max-w-[48px] focus-within:max-w-[320px] focus-within:w-[320px] focus-within:border-[#D88C51] active-search">
+    <!-- 虫眼鏡アイコンボタン -->
+    <button
+      id="search-btn"
+      class="text-[var(--text-muted)] group-hover:text-[#D88C51] focus:outline-none z-10 w-6 h-6 flex items-center justify-center transition-colors duration-300"
+      aria-label="検索を開く"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        class="w-5 h-5"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2.5"
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        ></path>
+      </svg>
+    </button>
+
+    <!-- 検索テキスト入力フィールド -->
+    <input
+      type="text"
+      id="search-input"
+      placeholder="AI セマンティック検索..."
+      class="w-0 opacity-0 focus:w-48 focus:opacity-100 md:focus:w-56 transition-all duration-500 ease-out bg-transparent border-none text-[var(--text-main)] placeholder-[var(--text-subtle)] focus:outline-none pl-3 text-sm font-light leading-none"
+    />
+  </div>
+</div>
+
+<style>
+  /* 検索窓がアクティブ（入力欄フォーカス時）のスタイル拡張設定 */
+  #search-container :global(.active-search),
+  #search-container div:focus-within {
+    max-w: 260px;
+    width: 260px;
+    border-color: #D88C51;
+    background-color: var(--bg-color);
+    box-shadow: 0 4px 20px rgba(97, 49, 28, 0.08);
+  }
+  
+  #search-container :global(.active-search) input,
+  #search-container div:focus-within input {
+    width: 180px;
+    opacity: 1;
+  }
+
+  @media (min-width: 768px) {
+    #search-container :global(.active-search),
+    #search-container div:focus-within {
+      max-w: 320px;
+      width: 320px;
+    }
+    #search-container :global(.active-search) input,
+    #search-container div:focus-within input {
+      width: 240px;
+    }
+  }
+</style>
+
+<script>
+  /**
+   * 検索バーの開閉および検索実行処理のセットアップ
+   */
+  function setupSearchTrigger() {
+    const container = document.getElementById("search-container");
+    const searchBtn = document.getElementById("search-btn");
+    const searchInput = document.getElementById("search-input") as HTMLInputElement;
+
+    if (!container || !searchBtn || !searchInput) return;
+
+    // ボタンクリック時に入力欄フォーカスへ誘導するイベント監視処理
+    searchBtn.addEventListener("click", (e) => {
+      const isFocused = document.activeElement === searchInput;
+      if (!isFocused) {
+        e.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    // 入力欄でEnterキーが押された際の検索遷移処理の実行監視
+    searchInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        const query = searchInput.value.trim();
+        if (query) {
+          // Astro SPA遷移に対応するため、カスタムフェードアウトアニメーションをトリガー
+          document.body.classList.add("is-fading-out");
+          
+          setTimeout(() => {
+            import("astro:transitions/client").then(({ navigate }) => {
+              navigate(`/search?q=${encodeURIComponent(query)}`);
+            });
+          }, 700);
+        }
+      }
+    });
+  }
+
+  // 初期化およびAstroページ遷移後の再登録処理
+  setupSearchTrigger();
+  document.addEventListener("astro:after-swap", setupSearchTrigger);
+</script>
