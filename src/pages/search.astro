@@ -1,0 +1,175 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const title = "Search Results | Takuma Mineta";
+const description = "Semantic Search — AIによるセマンティック作品検索結果。";
+---
+
+<BaseLayout title={title} description={description}>
+  <header class="mb-16 mt-12" data-reveal>
+    <h1 class="text-6xl font-extralight tracking-tighter text-[var(--text-main)] mb-4">
+      Search <span class="font-normal italic">Results</span>
+    </h1>
+    <p id="search-status" class="text-xl text-[var(--text-muted)] max-w-md leading-relaxed font-light">
+      検索クエリを解析中...
+    </p>
+  </header>
+
+  <!-- 検索結果グリッド -->
+  <div id="search-results-container" class="w-full">
+    <!-- ローディング用スケルトンUI -->
+    <div id="skeleton-loader" class="grid grid-cols-1 md:grid-cols-2 gap-12">
+      {[1, 2, 3, 4].map(() => (
+        <div class="animate-pulse">
+          <div class="aspect-video bg-[var(--card-bg)] border-2 border-[var(--card-border)] rounded-sm opacity-50"></div>
+          <div class="h-6 bg-[var(--card-bg)] mt-6 w-3/4 rounded-sm opacity-50"></div>
+          <div class="flex gap-2 mt-4">
+            <div class="h-4 bg-[var(--card-bg)] w-12 rounded-full opacity-50"></div>
+            <div class="h-4 bg-[var(--card-bg)] w-16 rounded-full opacity-50"></div>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <!-- 動的に挿入される結果グリッド -->
+    <div id="results-grid" class="grid grid-cols-1 md:grid-cols-2 gap-12 hidden"></div>
+
+    <!-- 検索結果がゼロの場合のプレースホルダー -->
+    <div id="no-results" class="hidden flex flex-col items-center justify-center py-24 text-center border border-[var(--card-border)] bg-[var(--button-bg)] rounded-sm w-full">
+      <p class="text-[var(--text-subtle)] font-light tracking-wider uppercase mb-2">一致する作品が見つかりませんでした</p>
+      <p class="text-xs text-[var(--text-subtle)]/70 max-w-xs">AIがクエリを拡張しましたが、類似度の高いコンテンツが不足しています。別の単語をお試しください。</p>
+    </div>
+
+    <!-- エラー発生時のプレースホルダー -->
+    <div id="error-placeholder" class="hidden flex flex-col items-center justify-center py-24 text-center border border-red-200/20 bg-red-500/5 rounded-sm w-full">
+      <p class="text-red-800/80 font-light tracking-wider uppercase mb-2">検索サーバー接続エラー</p>
+      <p id="error-detail" class="text-xs text-[var(--text-subtle)]/70 max-w-sm">ローカルまたはTailscale上の検索APIサーバーが起動しているか確認してください。</p>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  /* スケルトン用のアニメーション定義 */
+  @keyframes pulse {
+    0%, 100% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
+  .animate-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+</style>
+
+<script>
+  import { escapeHtml, renderWorkCardHtml } from "../utils/workCard";
+
+  /**
+   * 検索クエリ実行と結果描画処理
+   */
+  async function executeSemanticSearch() {
+    // URLクエリパラメータ解析
+    const params = new URLSearchParams(window.location.search);
+    const query = params.get("q") || "";
+
+    // DOM要素取得
+    const statusText = document.getElementById("search-status");
+    const skeletonLoader = document.getElementById("skeleton-loader");
+    const resultsGrid = document.getElementById("results-grid");
+    const noResults = document.getElementById("no-results");
+    const errorPlaceholder = document.getElementById("error-placeholder");
+    const errorDetail = document.getElementById("error-detail");
+
+    if (!statusText) return;
+
+    if (!query) {
+      statusText.textContent = "検索キーワードを入力してください。";
+      // スケルトンローダー非表示化
+      skeletonLoader?.classList.add("hidden");
+      return;
+    }
+
+    // 検索クエリ表示用HTMLエスケープ
+    statusText.innerHTML = `「<span class="font-normal text-[var(--text-main)]">${escapeHtml(query)}</span>」をセマンティック検索中...`;
+
+    // 開発環境と本番環境（Caddyリバースプロキシ）の自動切替エンドポイント設定
+    const apiEndpoint = window.location.origin.includes("localhost:4321")
+      ? `http://localhost:8000/api/search?q=${encodeURIComponent(query)}`
+      : `/api/search?q=${encodeURIComponent(query)}`;
+
+    try {
+      // 検索APIリクエスト送信
+      const response = await fetch(apiEndpoint);
+      if (!response.ok) {
+        throw new Error(`HTTPエラー: status ${response.status}`);
+      }
+
+      // レスポンスJSON解析
+      const data = await response.json();
+      skeletonLoader?.classList.add("hidden");
+
+      if (!data.results || data.results.length === 0) {
+        noResults?.classList.remove("hidden");
+        return;
+      }
+
+      // 類似度しきい値フィルタリング（しきい値: 35%）
+      const filteredResults = data.results.filter((res: any) => res.similarity >= 0.35);
+
+      if (filteredResults.length === 0) {
+        noResults?.classList.remove("hidden");
+        return;
+      }
+
+      statusText.innerHTML = `「<span class="font-normal text-[var(--text-main)]">${escapeHtml(query)}</span>」のAI検索結果（${filteredResults.length}件）`;
+
+      if (resultsGrid) {
+        resultsGrid.innerHTML = "";
+
+        // 検索結果リストのカード描画
+        filteredResults.forEach((result: any) => {
+          // 類似度のパーセント変換
+          const similarityPercent = Math.round(result.similarity * 100);
+          // 共通ヘルパーによるカードHTML生成
+          const cardHtml = renderWorkCardHtml({
+            id: result.id,
+            data: result.data,
+            matchPercent: similarityPercent,
+            articleClass: "group relative opacity-0 translate-y-4 transition-all duration-700 ease-out",
+            extraAttributes: "data-card",
+          });
+
+          // DOMへのカード挿入
+          resultsGrid.insertAdjacentHTML("beforeend", cardHtml);
+        });
+
+        resultsGrid.classList.remove("hidden");
+
+        // 時間差カード表示アニメーション付与
+        const cards = resultsGrid.querySelectorAll("[data-card]");
+        cards.forEach((card, index) => {
+          setTimeout(() => {
+            card.classList.remove("opacity-0", "translate-y-4");
+          }, index * 100);
+        });
+      }
+
+    } catch (error: any) {
+      // エラーログ出力
+      console.error("セマンティック検索 fetch エラー:", error);
+      skeletonLoader?.classList.add("hidden");
+      if (errorPlaceholder) {
+        errorPlaceholder.classList.remove("hidden");
+      }
+      if (errorDetail) {
+        errorDetail.textContent = `接続先: ${apiEndpoint} | エラー内容: ${error.message}`;
+      }
+    }
+  }
+
+  // 初期ロード時およびAstro SPA遷移後の検索実行
+  executeSemanticSearch();
+  document.addEventListener("astro:after-swap", executeSemanticSearch);
+</script>
